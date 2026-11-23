@@ -1,0 +1,119 @@
+#include <map>
+#include <iostream>
+#include <optional>
+#include <functional>
+#include <unordered_map>
+
+using Price = int;
+using Quantity = int;
+using OrderID = int;
+
+enum class Side{Buy, Sell};
+
+struct OrderInfo{
+    Side side;
+    Price price;
+    Quantity quantity;
+};
+
+class OrderBook{
+    private:
+        std::map<Price, Quantity, std::greater<Price>> bids;
+        std::map<Price, Quantity> asks;
+        std::unordered_map<OrderID, OrderInfo> orders;
+
+    public:
+        void add(OrderID id, Side side, Price price, Quantity quantity){
+            orders[id] = {side, price, quantity};
+            if (side == Side::Buy){
+                bids[price]+=quantity;
+            }
+            else{
+                asks[price]+=quantity;
+            }
+        }
+
+        void cancel(OrderID id){
+            auto it = orders.find(id);
+            if (it==orders.end()){
+                return;
+            }
+            OrderInfo info = it->second;
+            Side side = info.side;
+            Price price = info.price;
+            Quantity quantity = info.quantity;
+
+            if (side == Side::Buy){
+                bids[price]-=quantity;
+                if (bids[price]==0){
+                    bids.erase(price);
+                }
+            }
+            else{
+                asks[price]-=quantity;
+                if (asks[price]==0){
+                    asks.erase(price);
+                }
+            }
+            orders.erase(id);
+        }
+        std::optional<Price> bestBid() const{
+            if (bids.empty()){
+                return std::nullopt;
+            }
+            return bids.begin()->first;
+        }
+        std::optional<Price> bestAsk() const{
+            if (asks.empty()){
+                return std::nullopt;
+            }
+            return asks.begin()->first;
+        }
+        Quantity volumeAt(Side side, Price price) const{
+            if (side == Side::Buy){
+                auto it = bids.find(price);
+                if (it == bids.end()){
+                    return 0;
+                }
+                return it->second;
+            }
+            else{
+                auto it = asks.find(price);
+                if (it == asks.end()){
+                    return 0;
+                }
+                return it->second;
+            }
+        }
+};
+
+void show(const std::optional<Price>& p) {
+    if (p) {
+        std::cout << *p;
+    } else {
+        std::cout << "none";
+    }
+}
+int main() {
+    OrderBook book;
+    book.add(1, Side::Buy, 100, 50);
+    book.add(2, Side::Buy, 101, 30);
+    book.add(3, Side::Buy, 100, 20);
+    book.add(4, Side::Sell, 103, 40);
+    book.add(5, Side::Sell, 102, 10);
+
+    show(book.bestBid()); std::cout << " ";
+    show(book.bestAsk()); std::cout << " ";
+    std::cout << book.volumeAt(Side::Buy, 100) << "\n";
+
+    book.cancel(2);
+    book.cancel(1);
+    book.cancel(99);
+
+    show(book.bestBid()); std::cout << " ";
+    std::cout << book.volumeAt(Side::Buy, 100) << " ";
+    std::cout << book.volumeAt(Side::Buy, 101) << "\n";
+
+    book.cancel(3);
+    show(book.bestBid()); std::cout << "\n";
+};
