@@ -140,7 +140,17 @@ int main() {
     book.add(7, Side::Buy, 80, 140);
     book.modify(7, 60);
     book.modify(6, 0);
-    std::cout << book.volumeAt(Side::Buy, 160);
-    std::cout << book.volumeAt(Side::Buy, 80);
+    std::cout << book.volumeAt(Side::Buy, 160) << " ";
+    std::cout << book.volumeAt(Side::Buy, 80) << "\n";
 
+    OrderBook b;
+    b.add(1, Side::Buy, 100, 50);
+    b.add(2, Side::Buy, 100, 20);
+    b.modify(1, 1000);
+    std::cout << b.volumeAt(Side::Buy, 100) << "\n";
+    b.modify(99, 10);
+    std::cout << b.volumeAt(Side::Buy, 100) << "\n";
+    b.modify(2, 80);
+    b.cancel(2);
+    std::cout << b.volumeAt(Side::Buy, 100) << "\n";
 };
