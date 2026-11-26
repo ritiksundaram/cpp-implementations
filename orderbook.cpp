@@ -85,6 +85,25 @@ class OrderBook{
                 return it->second;
             }
         }
+        void modify(OrderID id, Quantity newQuantity){
+            if (newQuantity<=0){
+                cancel(id);
+                return;
+            }
+            auto it = orders.find(id);
+            if (it == orders.end()){
+                return;
+            }
+            Quantity difference = it->second.quantity - newQuantity;
+            Side side = it->second.side;
+            if (side == Side::Buy){
+                bids[it->second.price]-=difference;
+            }
+            else{
+                asks[it->second.price]-=difference;
+            }
+            it->second.quantity = newQuantity;
+        }
 };
 
 void show(const std::optional<Price>& p) {
@@ -116,4 +135,12 @@ int main() {
 
     book.cancel(3);
     show(book.bestBid()); std::cout << "\n";
+
+    book.add(6, Side::Buy, 160, 50);
+    book.add(7, Side::Buy, 80, 140);
+    book.modify(7, 60);
+    book.modify(6, 0);
+    std::cout << book.volumeAt(Side::Buy, 160);
+    std::cout << book.volumeAt(Side::Buy, 80);
+
 };
