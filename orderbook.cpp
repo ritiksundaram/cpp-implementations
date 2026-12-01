@@ -3,7 +3,7 @@
 #include <optional>
 #include <functional>
 #include <unordered_map>
-
+#include <list>
 using Price = int;
 using Quantity = int;
 using OrderID = int;
@@ -13,23 +13,34 @@ enum class Side{Buy, Sell};
 struct OrderInfo{
     Side side;
     Price price;
+};
+
+struct RestingOrder{
+    OrderID id;
     Quantity quantity;
+};
+
+struct Level{
+    Quantity total = 0;
+    std::list<RestingOrder> orders;
 };
 
 class OrderBook{
     private:
-        std::map<Price, Quantity, std::greater<Price>> bids;
-        std::map<Price, Quantity> asks;
+        std::map<Price, Level, std::greater<Price>> bids;
+        std::map<Price, Level> asks;
         std::unordered_map<OrderID, OrderInfo> orders;
 
     public:
         void add(OrderID id, Side side, Price price, Quantity quantity){
-            orders[id] = {side, price, quantity};
+            orders[id] = {side, price};
             if (side == Side::Buy){
-                bids[price]+=quantity;
+                bids[price].orders.push_back({id, quantity});
+                bids[price].total+=quantity;
             }
             else{
-                asks[price]+=quantity;
+                asks[price].orders.push_back({id, quantity});
+                asks[price].total+=quantity;
             }
         }
 
@@ -41,17 +52,29 @@ class OrderBook{
             OrderInfo info = it->second;
             Side side = info.side;
             Price price = info.price;
-            Quantity quantity = info.quantity;
-
             if (side == Side::Buy){
-                bids[price]-=quantity;
-                if (bids[price]==0){
+                Level& level = bids[price];
+                for (auto pos = level.orders.begin(); pos!=level.orders.end(); ++pos){
+                    if (pos->id == id){
+                        level.total -= pos->quantity;
+                        level.orders.erase(pos);
+                        break;
+                    }
+                }
+                if (level.orders.empty()){
                     bids.erase(price);
                 }
             }
             else{
-                asks[price]-=quantity;
-                if (asks[price]==0){
+                Level& level = asks[price];
+                for (auto pos = level.orders.begin(); pos != level.orders.end(); pos++){
+                    if (pos->id == id){
+                        level.total -= pos->quantity;
+                        level.orders.erase(pos);
+                        break;
+                    }
+                }
+                if (level.orders.empty()){
                     asks.erase(price);
                 }
             }
@@ -75,14 +98,14 @@ class OrderBook{
                 if (it == bids.end()){
                     return 0;
                 }
-                return it->second;
+                return it->second.total;
             }
             else{
                 auto it = asks.find(price);
                 if (it == asks.end()){
                     return 0;
                 }
-                return it->second;
+                return it->second.total;
             }
         }
         void modify(OrderID id, Quantity newQuantity){
