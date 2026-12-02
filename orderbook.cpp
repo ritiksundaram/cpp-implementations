@@ -44,7 +44,7 @@ class OrderBook{
             }
         }
 
-        void cancel(OrderID id){
+        /*void cancel(OrderID id){
             auto it = orders.find(id);
             if (it==orders.end()){
                 return;
@@ -79,7 +79,55 @@ class OrderBook{
                 }
             }
             orders.erase(id);
+        } */
+
+
+
+
+
+        //find if the ID exists if not return
+        //if it exists we find which side its in bid or sell
+        //after we find the side we search the price to find its level
+        //after we find the level we iterate through and then delete the total by the price
+        //after we delete the node
+        //after we delete it from orders
+
+        void cancel(OrderID id){
+            auto it = orders.find(id);
+            if (it == orders.end()){
+                return;
+            }
+            Side side = it->second.side;
+            Price price = it->second.price;
+            if (side == Side::Buy){
+                Level& level = bids[price];
+                for (auto pos = level.orders.begin(); pos != level.orders.end(); pos++){
+                    if (pos->id == id){
+                        level.total -= pos->quantity;
+                        level.orders.erase(pos);
+                        break;
+                    }
+                }
+                if (level.orders.empty()){
+                    bids.erase(price);
+                }
+            }
+            else{
+                Level& level = asks[price];
+                for (auto pos = level.orders.begin(); pos != level.orders.end(); pos++){
+                    if (pos->id == id){
+                        level.total -= pos->quantity;
+                        level.orders.erase(pos);
+                        break;
+                    }
+                }
+                if (level.orders.empty()){
+                    asks.erase(price);
+                }
+            }
+            orders.erase(id);
         }
+
         std::optional<Price> bestBid() const{
             if (bids.empty()){
                 return std::nullopt;
@@ -108,8 +156,9 @@ class OrderBook{
                 return it->second.total;
             }
         }
+    
         void modify(OrderID id, Quantity newQuantity){
-            if (newQuantity<=0){
+            if (newQuantity <= 0){
                 cancel(id);
                 return;
             }
@@ -117,17 +166,31 @@ class OrderBook{
             if (it == orders.end()){
                 return;
             }
-            Quantity difference = it->second.quantity - newQuantity;
             Side side = it->second.side;
             if (side == Side::Buy){
-                bids[it->second.price]-=difference;
+                Level& level = bids[it->second.price];
+                for (auto pos = level.orders.begin(); pos != level.orders.end(); pos++){
+                    if (pos->id == id){
+                        Quantity difference = pos->quantity - newQuantity;
+                        level.total -= difference;
+                        pos->quantity = newQuantity;
+                        return;
+                    }
+                }
             }
             else{
-                asks[it->second.price]-=difference;
+                Level& level = asks[it->second.price];
+                for (auto pos = level.orders.begin(); pos != level.orders.end(); pos++){
+                    if (pos->id == id){
+                        Quantity difference = pos->quantity - newQuantity;
+                        level.total -= difference;
+                        pos->quantity = newQuantity;
+                        return;
+                    }
+                }
             }
-            it->second.quantity = newQuantity;
         }
-};
+};      
 
 void show(const std::optional<Price>& p) {
     if (p) {
